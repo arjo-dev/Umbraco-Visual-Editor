@@ -6,7 +6,7 @@
 	  "Description": "Richard Ockerby is an Umbraco MVP x5 and is a member of the Community Packages Team",
       "ImageUrl": "https://github.com/rockerby.png"
     },
-	"DocumentationUrl": "https://docs.umbracotranslator.com",
+	"DocumentationUrl": "https://github.com/arjo-dev/Umbraco-Visual-Editor/",
     "Category": "Editor Tools",
     "LicenseTypes": [ "Free" ],
     "PackageType": "Package",
