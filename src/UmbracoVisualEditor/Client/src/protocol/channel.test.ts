@@ -159,6 +159,17 @@ describe('channel handshake', () => {
 		expect(connects).to.equal(2);
 	});
 
+	it('connects even when a site script has overwritten window.parent', async () => {
+		// Like a site's top-level `var parent = $('.book-dates__wrap')`: `parent` is a replaceable global.
+		const nonce = createNonce();
+		const messages: CanvasMessage[] = [];
+		const iframe = canvasFrame(nonce, `window.parent = { length: 0, selector: '.book-dates__wrap' };\n${echoCanvas}`);
+		frames.push(iframe);
+		host = createHostChannel({ iframe, nonce, onMessage: (m) => messages.push(m) });
+
+		expect(await nextMessage(messages)).to.have.property('type', 'ready');
+	});
+
 	it('connectToHost rejects when not inside a frame', async () => {
 		const { connectToHost } = await import('./channel.js');
 		let error: unknown;

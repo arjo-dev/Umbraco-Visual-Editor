@@ -7,13 +7,15 @@
  * Anything that still navigates the frame (scripts, meta refresh) is caught by the host, which loads the edit page
  * again. Only active when the page is framed, so opening a render URL directly behaves normally.
  */
+import { hostWindow } from '../protocol/channel.js';
+
 export interface NavigationGuardOptions {
 	/** Opens a URL in a new tab; injectable for tests. */
 	openInNewTab?: (url: string) => void;
 }
 
 export function guardNavigation(win: Window = window, options: NavigationGuardOptions = {}): () => void {
-	if (win.parent === win) return () => {};
+	if (!hostWindow(win)) return () => {};
 	const openInNewTab = options.openInNewTab ?? ((url: string) => win.open(url, '_blank', 'noopener'));
 
 	const onClick = (event: MouseEvent) => {

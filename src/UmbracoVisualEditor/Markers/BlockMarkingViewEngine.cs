@@ -88,16 +88,30 @@ internal sealed class BlockMarkingViewEngine(IViewEngine inner, IHttpContextAcce
                 return;
             }
 
-            // Same block key => same id, so nested partials for one block (e.g. a grid item's areas, or a block's
-            // partial and the element partial inside it) share it; the page keeps the outermost range.
+            // Same block key => same id, so nested partials for one block (e.g. a wrapper partial and the component
+            // partial it passes the block on to, or a block's partial and the element partial inside it) share it.
+            // Only the outermost writes the markers; the inner ones would just repeat them.
             var id = editMode.Markers.Register(
                 MarkerKind.Block,
                 block.ContentKey,
                 ownerIsBlock: true,
                 contentTypeKey: block.ContentTypeKey);
-            await context.Writer.WriteAsync($"<!--uve:b:{id}-->");
-            await inner.RenderAsync(context);
-            await context.Writer.WriteAsync($"<!--/uve:b:{id}-->");
+            if (!editMode.Markers.TryOpenBlock(id))
+            {
+                await inner.RenderAsync(context);
+                return;
+            }
+
+            try
+            {
+                await context.Writer.WriteAsync($"<!--uve:b:{id}-->");
+                await inner.RenderAsync(context);
+                await context.Writer.WriteAsync($"<!--/uve:b:{id}-->");
+            }
+            finally
+            {
+                editMode.Markers.CloseBlock(id);
+            }
         }
     }
 }

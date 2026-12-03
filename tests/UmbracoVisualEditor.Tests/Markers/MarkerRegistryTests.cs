@@ -49,6 +49,22 @@ public class MarkerRegistryTests
     }
 
     [Fact]
+    public void TryOpenBlock_RefusesABlockAlreadyOpen_UntilItCloses()
+    {
+        // A wrapper partial and the component partial it passes the block to: only the outer writes markers.
+        var registry = new MarkerRegistry();
+        var id = registry.Register(MarkerKind.Block, Block, true);
+
+        Assert.True(registry.TryOpenBlock(id));
+        Assert.False(registry.TryOpenBlock(id));
+
+        registry.CloseBlock(id);
+
+        // The same block rendered again later, not nested, is marked again.
+        Assert.True(registry.TryOpenBlock(id));
+    }
+
+    [Fact]
     public void All_IsOrderedById_WithDetails()
     {
         var registry = new MarkerRegistry();

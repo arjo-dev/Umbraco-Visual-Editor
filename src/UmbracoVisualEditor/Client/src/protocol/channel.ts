@@ -126,6 +126,30 @@ export function createHostChannel(options: HostChannelOptions): HostChannel {
 
 // ---- canvas side ----
 
+const isWindow = (value: unknown): value is Window => {
+	try {
+		return typeof value === 'object' && value !== null && (value as Window).window === value;
+	} catch {
+		return false;
+	}
+};
+
+/**
+ * The window framing `win` (the backoffice), or null when it isn't framed. Not just `win.parent`: that is a
+ * replaceable global, so a site script with a top-level `var parent = ...` (seen in the wild: a jQuery object)
+ * overwrites it for the whole page. The frame element's own window can't be shadowed that way; same-origin only,
+ * which render sessions are.
+ */
+export function hostWindow(win: Window = window): Window | null {
+	try {
+		const framing = win.frameElement?.ownerDocument?.defaultView;
+		if (isWindow(framing) && framing !== win) return framing;
+	} catch {
+		// Cross-origin frame: fall through.
+	}
+	return isWindow(win.parent) && win.parent !== win ? win.parent : null;
+}
+
 export interface CanvasChannelOptions {
 	nonce: string;
 	/** Origin of the backoffice. Defaults to ours (render sessions are same-origin). */
@@ -148,12 +172,13 @@ export function connectToHost(options: CanvasChannelOptions): Promise<CanvasChan
 	const { timeoutMs = 5000, retryMs = 250 } = options;
 
 	return new Promise((resolve, reject) => {
-		if (window.parent === window) {
+		const host = hostWindow();
+		if (!host) {
 			reject(new Error('Not inside a frame'));
 			return;
 		}
 
-		const sayHello = () => window.parent.postMessage(handshake('hello', options.nonce), hostOrigin);
+		const sayHello = () => host.postMessage(handshake('hello', options.nonce), hostOrigin);
 		const retry = setInterval(sayHello, retryMs);
 		const timeout = setTimeout(() => {
 			cleanup();
@@ -161,7 +186,7 @@ export function connectToHost(options: CanvasChannelOptions): Promise<CanvasChan
 		}, timeoutMs);
 
 		const onWindowMessage = (event: MessageEvent) => {
-			if (event.source !== window.parent || event.origin !== hostOrigin) return;
+			if (event.source !== host || event.origin !== hostOrigin) return;
 			if (!isHandshake(event.data, 'connect', options.nonce) || !event.ports[0]) return;
 
 			cleanup();

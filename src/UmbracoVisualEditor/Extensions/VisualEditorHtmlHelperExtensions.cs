@@ -62,9 +62,15 @@ public static class VisualEditorHtmlHelperExtensions
 
         // The same id the view engine would give it, so markers for one block nest rather than compete.
         var id = editMode.Markers.Register(MarkerKind.Block, contentKey, ownerIsBlock: true, contentTypeKey: contentTypeKey);
+        // Already inside this block's markers (its view was marked too): don't repeat them.
+        if (!editMode.Markers.TryOpenBlock(id))
+        {
+            return NoMarker.Instance;
+        }
+
         TextWriter writer = html.ViewContext.Writer;
         writer.Write($"<!--uve:b:{id}-->");
-        return new BlockMarker(writer, id);
+        return new BlockMarker(writer, editMode.Markers, id);
     }
 
     /// <summary>
@@ -118,9 +124,21 @@ public static class VisualEditorHtmlHelperExtensions
             "style=\"display:block;height:0;margin:0;padding:0;border:0\"></div>");
     }
 
-    private sealed class BlockMarker(TextWriter writer, int id) : IDisposable
+    private sealed class BlockMarker(TextWriter writer, MarkerRegistry markers, int id) : IDisposable
     {
-        public void Dispose() => writer.Write($"<!--/uve:b:{id}-->");
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            writer.Write($"<!--/uve:b:{id}-->");
+            markers.CloseBlock(id);
+        }
     }
 
     private sealed class NoMarker : IDisposable

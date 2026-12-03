@@ -69,4 +69,27 @@ public sealed class MarkerRegistry
                 Interlocked.Increment(ref _nextId), kind, ownerKey, ownerIsBlock, alias, culture, editorAlias, contentTypeKey)).Id;
 
     public IReadOnlyList<MarkerInfo> All => _markers.Values.OrderBy(m => m.Id).ToList();
+
+    private readonly HashSet<int> _openBlocks = [];
+
+    /// <summary>
+    /// Opens block marker <paramref name="id"/>'s range for writing. False when it's already open: a partial inside
+    /// another partial for the same block (e.g. a wrapper view passing its block on to the component's view), whose
+    /// markers would only repeat the outer ones. Pair each true with <see cref="CloseBlock"/>.
+    /// </summary>
+    internal bool TryOpenBlock(int id)
+    {
+        lock (_openBlocks)
+        {
+            return _openBlocks.Add(id);
+        }
+    }
+
+    internal void CloseBlock(int id)
+    {
+        lock (_openBlocks)
+        {
+            _openBlocks.Remove(id);
+        }
+    }
 }
